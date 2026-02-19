@@ -40,7 +40,7 @@ export const getOne = async (req,res) => {
         },
         {
             returnDocument: 'after'
-        });
+        }).populate('user');
         
 
             if (!doc) {
@@ -52,7 +52,7 @@ export const getOne = async (req,res) => {
         }
     
     
-
+    
     
          catch (err) {
         console.log(err);
@@ -88,7 +88,7 @@ export const create = async (req,res) => {
             title : req.body.title,
             text : req.body.text,
             imageUrl : req.body.imageUrl,
-            tags : req.body.tags,
+            tags : req.body.tags.split(','),
             user: req.userId,
         });
 

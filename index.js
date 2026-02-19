@@ -1,3 +1,5 @@
+import cluster from 'cluster'
+import os from 'os'
 import express from 'express'
 import multer from 'multer'
 import cors from 'cors'
@@ -16,12 +18,46 @@ import * as UserController from './controllers/UserController.js';
 import * as PostController from './controllers/PostController.js';
 
 import handleValidationErrors from './utils/handleValidationErrors.js'
+
+const numCPUs = os.cpus().length
+
+if (cluster.isPrimary) {
+  console.log(`Primary ${process.pid}: starting ${numCPUs} workers`)
+  for (let i = 0; i < numCPUs; i++) {
+    cluster.fork()
+  }
+  cluster.on('exit', (worker, code, signal) => {
+    console.log(`Worker ${worker.process.pid} died (${code || signal}). Restarting...`)
+    cluster.fork()
+  })
+  process.on('SIGTERM', () => {
+    for (const id in cluster.workers) cluster.workers[id].kill()
+    process.exit(0)
+  })
+  process.on('uncaughtException', (err) => {
+    console.error('Primary uncaughtException:', err)
+  })
+  process.on('unhandledRejection', (reason, p) => {
+    console.error('Primary unhandledRejection:', reason)
+  })
+  return
+}
+
 mongoose.connect('mongodb+srv://admin:ananass234@cluster0.xia0nja.mongodb.net/blog?retryWrites=true&w=majority&appName=Cluster0',
 )
 .then(() => console.log('DB OK'))
 .catch((err) => console.log('DB error', err));
 
-const app = express();
+process.on('uncaughtException', (err) => {
+  console.error('Worker uncaughtException:', err)
+  process.exit(1)
+})
+process.on('unhandledRejection', (reason, p) => {
+  console.error('Worker unhandledRejection:', reason)
+  process.exit(1)
+})
+
+const app = express(); 
 
 
 const storage = multer.diskStorage({
